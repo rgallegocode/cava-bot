@@ -23,9 +23,9 @@ _COMMON_RULES = """
 Do NOT use web_search or visit_webpage unless get_financial_news returns an error: they waste steps on paywalled pages.
 
 STEP 2 - Write the message and return it with final_answer. Do not gather more data, even if the news is weak:
-work with what you have. Keep your Thought to one short line and the code to a single final_answer("...") call (no
-variables, no print): your whole output (Thought + code + message) is hard-capped at 1,000 tokens, and a message cut
-off by that cap breaks the run, so stay within the length limit below.
+work with what you have. Keep your Thought to one short line and the code to a single final_answer('''...''') call
+with a triple-quoted string (no variables, no print): your whole output (Thought + code + message) is hard-capped
+at 1,000 tokens, and a message cut off by that cap breaks the run, so stay within the length limit below.
 
 RULES:
 - The price block is inserted automatically: write the line [[CARTERA]] exactly where it goes and NEVER write the
