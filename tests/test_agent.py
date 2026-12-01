@@ -8,6 +8,7 @@ EXPECTED_TOOLS = {
     "get_asset_quote",
     "assess_market_trend",
     "get_financial_news",
+    "get_upcoming_events",
     "get_weather",
     "get_current_time_in_timezone",
     "web_search",

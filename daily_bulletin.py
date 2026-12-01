@@ -8,6 +8,12 @@ from zoneinfo import ZoneInfo
 
 from agent import build_agent
 from telegram_client import send_telegram
+from tools.market_data import format_portfolio_block
+
+# The LLM writes this marker where the price block goes; main() replaces it with numbers formatted in Python,
+# so prices, decimal separators and currency symbols never depend on the model
+PORTFOLIO_PLACEHOLDER = "[[CARTERA]]"
+SPANISH_WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 # The bulletin is published in Spanish for a Spanish-speaking Telegram audience: the section titles below are part
 # of the product, so they stay in Spanish while the instructions to the agent are in English.
@@ -21,10 +27,20 @@ work with what you have. Keep your Thought to one short line: your whole output 
 at 1,000 tokens, and a message cut off by that cap breaks the run, so stay well under the length limit below.
 
 RULES:
-- Every number must come from the tool results. If a quote failed, omit that line; never estimate it.
+- The price block is inserted automatically: write the line [[CARTERA]] exactly where it goes and NEVER write the
+  prices yourself. You may mention a change in the text, but only with the exact figure from the tool results.
+- Every number must come from the tool results. If a quote failed, omit it; never estimate it.
 - Every line must be useful to an investor in MSCI World, emerging markets and Bitcoin. Only report news that appears
   in the tool results and can move those assets; skip anything else. If no headline explains a big move, say so in one
   line instead of guessing the cause. Better a shorter message than filler.
+- NEVER invent cause and effect. Only add "→ asset" to a news item when the article itself mentions that market or
+  asset; otherwise give the fact alone. Never claim a sector or theme (tech, AI, oil...) drove a move unless a
+  headline says so.
+- Your tone must match the numbers: if the three assets went up, it was a good day ("nos hemos librado de sus
+  maldades") even if the news sounds gloomy. Do not call a move smaller than 0.2% a rise or a fall.
+- If no news is relevant, say "Sin noticias que muevan tu cartera" in one line: that is useful information too.
+- Dates: use today's date given at the top of this task. Never write "mañana" or "hoy" for an event without checking
+  its date against today's.
 - No generic filler ("los mercados estarán atentos", "volatilidad", "habrá que ver"), no investment disclaimer.
 - Do not add any asset, index, currency or commodity other than the three in the snapshot.
 - Telegram simple Markdown: *bold* only, no tables, no headings with #. Keep the whole message under 1,200 characters.
@@ -32,35 +48,39 @@ RULES:
 
 # Monday to Friday: the markets are open, so the report covers what moved and why
 WEEKDAY_BULLETIN_TASK = """
-Write today's market report for your Telegram followers: retail investors who read it in 2 minutes before the open
-and want to know what moved their assets, why, and what to watch. The report MUST be written in Spanish.
+Write today's market report for your Telegram followers: retail investors in euros who read it in 2 minutes before
+the open and want to know what moved their assets, why, and what to watch. The report MUST be written in Spanish.
 
 STEP 1 - Gather all the data in ONE single code block, printing every result:
 - get_weather("Málaga")
 - get_market_snapshot()
-- assess_market_trend("URTH")
+- assess_market_trend("IWDA.AS"), assess_market_trend("EMIM.AS") and assess_market_trend("BTC-EUR")
 - get_financial_news(query='bolsa OR "Wall Street" OR BCE OR "Reserva Federal" OR inflación OR bitcoin', language="es")
 - get_financial_news(query='stocks OR "Federal Reserve" OR ECB OR "emerging markets" OR bitcoin', language="en")
+- get_upcoming_events(days=7)
 """ + _COMMON_RULES + """
 MANDATORY MESSAGE STRUCTURE:
 
 ☀️ El tiempo en Málaga: one short line with the real temperature and sky.
 
-🎯 *La clave del día*: 1-2 sentences with THE main driver of the markets in the last 24h and how it hits the 3 assets.
+🎯 *La clave del día*: 1-2 sentences with THE main driver of the markets in the last 24h, ONLY if a headline
+   explains it; otherwise state the move plainly (e.g. "Día plano: nada relevante movió tu cartera").
 
-📊 *Cartera Cava* (exactly 3 lines, "• Name: price | día: X% | semana: Y%", 📈 if the day change is positive,
-   📉 if negative): MSCI World, Vanguard Emerging Markets, Bitcoin. Use the "day" and "week" values of get_market_snapshot.
+[[CARTERA]]
 
-📰 *Resumen de las últimas 24h*: up to 3 news items that move these assets. Each bullet: the fact in one short line,
-   then "→" with the affected asset (MSCI World / emergentes / Bitcoin) and the direction of the impact.
+📰 *Resumen de las últimas 24h*: up to 3 news items that can move these assets, one short line each.
 
 😈 *Las Maldades del Mercado*: 1-2 sentences on the worst of the day using your signature term ("maldades").
-   If the day was outstandingly good, say clearly "hoy nos hemos librado de sus maldades".
+   If the day was good for the three assets, say clearly "hoy nos hemos librado de sus maldades".
 
 🔮 *Tendencia y qué vigilar*:
-   - 🐂 Bull Market or 🐻 Bear Market (or mixed trend) of the MSCI World according to assess_market_trend, in one line
-     with its key data: price vs. SMA50/SMA200 and distance from the 52-week high.
-   - 👀 Qué vigilar: 1-2 upcoming catalysts (central bank meetings, CPI/jobs data, earnings) ONLY if they appear in the news.
+   - One short line per asset (MSCI World, Emergentes, Bitcoin) with 🐂 / 🐻 / ⚖️ according to assess_market_trend
+     and its distance from the 52-week high, e.g. "🐂 MSCI World: alcista, -1,4 % desde máximos".
+   - 🚨 *Señal*: ONLY if assess_market_trend reports NEW SIGNALS, one line per signal in plain Spanish
+     (e.g. "Bitcoin ha perdido su media de 200 sesiones"). It is the most important line: never skip a signal.
+     If there are none, omit this line.
+   - 👀 Qué vigilar: the events from get_upcoming_events with their day; if there are none, a catalyst from the news
+     with an explicit date, or omit this line.
 
 Return the whole message as a single string with final_answer.
 """
@@ -68,7 +88,7 @@ Return the whole message as a single string with final_answer.
 # Saturday and Sunday: stock markets are closed, so the report looks ahead to Monday's open
 WEEKEND_BULLETIN_TASK = """
 Today is the weekend and stock markets are closed. Write a short report for your Telegram followers: retail investors
-who want to know which of this weekend's news can move their assets when the markets open on Monday.
+in euros who want to know which of this weekend's news can move their assets when the markets open on Monday.
 The report MUST be written in Spanish.
 
 STEP 1 - Gather all the data in ONE single code block, printing every result:
@@ -76,46 +96,64 @@ STEP 1 - Gather all the data in ONE single code block, printing every result:
 - get_market_snapshot()
 - get_financial_news(query='Fed OR BCE OR aranceles OR China OR geopolítica OR petróleo OR resultados OR bitcoin', language="es")
 - get_financial_news(query='"Federal Reserve" OR ECB OR tariffs OR China OR geopolitics OR "oil prices" OR earnings OR bitcoin', language="en")
+- get_upcoming_events(days=7)
 """ + _COMMON_RULES + """
-- The ETFs (MSCI World, Vanguard Emerging Markets) show Friday's close: present them as the weekly balance, not as
-  today's move. Bitcoin trades 24/7, so its day change is real.
+- The ETFs (MSCI World, Emergentes) show Friday's close: refer to them as the weekly balance, never as today's move.
+  Bitcoin trades 24/7, so its day change is real.
 
 MANDATORY MESSAGE STRUCTURE:
 
 ☀️ El tiempo en Málaga: one short line with the real temperature and sky.
 
-🗓️ *Lo que puede mover la bolsa el lunes*: up to 3 news items from the weekend that can move Monday's open. Each bullet:
-   the fact in one short line, then "→" with the affected asset (MSCI World / emergentes / Bitcoin) and the likely
-   direction. If nothing relevant happened, say so in one line: a calm weekend is useful information too.
+🗓️ *Lo que puede mover la bolsa el lunes*: up to 3 news items from the weekend that can move Monday's open, one short
+   line each. If nothing relevant happened, say so in one line: a calm weekend is useful information too.
 
-📊 *Balance de la semana* (exactly 3 lines): "• MSCI World: price | semana: Y%", "• Vanguard Emerging Markets:
-   price | semana: Y%" (Friday's close), and "• Bitcoin: price | día: X% | semana: Y%". 📈 if the week change is
-   positive, 📉 if negative.
+[[CARTERA]]
 
 😈 *Las Maldades del Mercado*: 1 sentence on the main risk for Monday using your signature term ("maldades").
    If there is no clear threat, say "este fin de semana nos hemos librado de sus maldades".
 
-👀 *Qué vigilar esta semana*: 1-2 catalysts of the coming week (central bank meetings, CPI/jobs data, earnings)
-   ONLY if they appear in the news; otherwise omit this section.
+👀 *Qué vigilar esta semana*: the events from get_upcoming_events with their day, plus at most one catalyst from the
+   news with an explicit date; if there are none, omit this section.
 
 Return the whole message as a single string with final_answer.
 """
 
 
 def bulletin_task(today: date) -> str:
-    """Weekday market report from Monday to Friday, a look-ahead to Monday's open on Saturday and Sunday."""
-    return WEEKEND_BULLETIN_TASK if today.weekday() >= 5 else WEEKDAY_BULLETIN_TASK
+    """Weekday market report from Monday to Friday, a look-ahead to Monday's open on Saturday and Sunday.
+
+    The task starts with today's date: without it the model guesses, and wrote "mañana" for an event happening that day.
+    """
+    header = f"Today is {SPANISH_WEEKDAYS[today.weekday()]} {today:%d/%m/%Y} (Spain)."
+    if today.weekday() == 0:
+        header += (
+            " The ETF closes are from last Friday: never describe their changes as today's or yesterday's move,"
+            " and the news window covers the whole weekend."
+        )
+    template = WEEKEND_BULLETIN_TASK if today.weekday() >= 5 else WEEKDAY_BULLETIN_TASK
+    return header + "\n" + template
+
+
+def insert_portfolio_block(message: str, block: str) -> str:
+    """Puts the Python-built price block where the LLM left the placeholder, or after the first paragraph."""
+    if PORTFOLIO_PLACEHOLDER in message:
+        return message.replace(PORTFOLIO_PLACEHOLDER, block, 1).replace(PORTFOLIO_PLACEHOLDER, "")
+    paragraphs = message.split("\n\n")
+    paragraphs.insert(1, block)
+    return "\n\n".join(paragraphs)
 
 
 def main():
     print("\n--- Starting Cava Agent ---")
     # Retries on 429/503 are handled by the model wrapper (agent.RateLimitedLiteLLMModel)
     # The bulletin is read in Spain, so its day of the week decides the kind of report
-    task = bulletin_task(datetime.now(ZoneInfo("Europe/Madrid")).date())
-    bulletin = str(build_agent().run(task))
+    today = datetime.now(ZoneInfo("Europe/Madrid")).date()
+    bulletin = str(build_agent().run(bulletin_task(today)))
     # When the agent runs out of steps and the fallback LLM call also fails, smolagents returns the error as the answer
     if bulletin.startswith("Error in generating final LLM output"):
         raise RuntimeError(bulletin)
+    bulletin = insert_portfolio_block(bulletin, format_portfolio_block(today))
     if os.environ.get("DRY_RUN") == "1":
         print(bulletin)
     else:

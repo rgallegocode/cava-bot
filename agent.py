@@ -8,6 +8,7 @@ import yaml
 from dotenv import load_dotenv
 from smolagents import CodeAgent, HfApiModel, LiteLLMModel, tool
 
+from tools.economic_calendar import get_upcoming_events
 from tools.final_answer import FinalAnswerTool
 from tools.market_data import get_asset_quote, get_market_snapshot
 from tools.market_trend import assess_market_trend
@@ -137,6 +138,7 @@ def build_agent() -> CodeAgent:
             get_asset_quote,
             assess_market_trend,
             get_financial_news,
+            get_upcoming_events,
             get_weather,
             get_current_time_in_timezone,
             DuckDuckGoSearchTool(max_results=5),

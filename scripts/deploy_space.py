@@ -12,7 +12,7 @@ from pathlib import Path
 from huggingface_hub import HfApi
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_FILES = ["app.py", "agent.py", "Gradio_UI.py", "prompts.yaml", "requirements.txt", "tools", "img"]
+APP_FILES = ["app.py", "agent.py", "Gradio_UI.py", "prompts.yaml", "requirements.txt", "tools", "data", "img"]
 SPACE_FRONTMATTER = """---
 title: Cava Agent
 emoji: 📈

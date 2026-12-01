@@ -1,0 +1,25 @@
+# Central bank decision days that move MSCI World, emerging markets and Bitcoin.
+# Update once a year from the official sources (dates are tentative until each bank confirms them):
+#   Fed:  https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+#   ECB:  https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+# Each entry is the decision day (the second day of the meeting).
+events:
+  # Fed (FOMC), 2027 schedule as revised on 2026-11-12: October is a strategy-only meeting with no rate decision
+  - {date: 2026-12-09, name: "Decisión de tipos de la Fed"}
+  - {date: 2027-01-27, name: "Decisión de tipos de la Fed"}
+  - {date: 2027-03-17, name: "Decisión de tipos de la Fed"}
+  - {date: 2027-04-28, name: "Decisión de tipos de la Fed"}
+  - {date: 2027-06-09, name: "Decisión de tipos de la Fed"}
+  - {date: 2027-07-28, name: "Decisión de tipos de la Fed"}
+  - {date: 2027-09-15, name: "Decisión de tipos de la Fed"}
+  - {date: 2027-11-17, name: "Decisión de tipos de la Fed"}
+  # ECB: decision at 14:15 CET, press conference at 14:45
+  - {date: 2026-12-17, name: "Decisión de tipos del BCE"}
+  - {date: 2027-02-04, name: "Decisión de tipos del BCE"}
+  - {date: 2027-03-18, name: "Decisión de tipos del BCE (con proyecciones)"}
+  - {date: 2027-04-29, name: "Decisión de tipos del BCE"}
+  - {date: 2027-06-10, name: "Decisión de tipos del BCE (con proyecciones)"}
+  - {date: 2027-07-22, name: "Decisión de tipos del BCE"}
+  - {date: 2027-09-09, name: "Decisión de tipos del BCE (con proyecciones)"}
+  - {date: 2027-10-28, name: "Decisión de tipos del BCE"}
+  - {date: 2027-12-16, name: "Decisión de tipos del BCE (con proyecciones)"}

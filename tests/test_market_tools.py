@@ -30,7 +30,7 @@ def test_market_snapshot_reports_day_and_week_change(fake_ticker):
 
     result = market_data.get_market_snapshot()
 
-    for ticker in ("URTH", "VWO", "BTC-USD"):
+    for ticker in ("IWDA.AS", "EMIM.AS", "BTC-EUR"):
         assert ticker in result
     assert "day: +5.77%" in result  # 110 vs 104
     assert "week: +10.00%" in result  # 110 vs 100

@@ -20,6 +20,7 @@ class FakeAgent:
 def fake_agent(monkeypatch):
     fake = FakeAgent()
     monkeypatch.setattr(daily_bulletin, "build_agent", lambda: fake)
+    monkeypatch.setattr(daily_bulletin, "format_portfolio_block", lambda today: "📊 PRICES")
     return fake
 
 
@@ -30,7 +31,7 @@ def test_dry_run_prints_without_sending(monkeypatch, capsys, fake_agent):
     daily_bulletin.main()
 
     assert "Test bulletin" in capsys.readouterr().out
-    assert fake_agent.tasks[0] in (daily_bulletin.WEEKDAY_BULLETIN_TASK, daily_bulletin.WEEKEND_BULLETIN_TASK)
+    assert fake_agent.tasks[0].startswith("Today is ")
 
 
 def test_sends_bulletin_to_telegram(monkeypatch, fake_agent):
@@ -40,7 +41,7 @@ def test_sends_bulletin_to_telegram(monkeypatch, fake_agent):
 
     daily_bulletin.main()
 
-    assert sent == ["☀️ Test bulletin"]
+    assert sent == ["☀️ Test bulletin\n\n📊 PRICES"]
 
 
 def test_does_not_send_llm_errors_as_bulletin(monkeypatch, fake_agent):
@@ -55,9 +56,39 @@ def test_does_not_send_llm_errors_as_bulletin(monkeypatch, fake_agent):
 def test_weekdays_get_the_market_report_and_weekends_the_monday_preview():
     # 2026-11-09 is a Monday
     for day in range(9, 14):
-        assert daily_bulletin.bulletin_task(date(2026, 11, day)) is daily_bulletin.WEEKDAY_BULLETIN_TASK
+        assert daily_bulletin.bulletin_task(date(2026, 11, day)).endswith(daily_bulletin.WEEKDAY_BULLETIN_TASK)
     for day in (14, 15):
-        assert daily_bulletin.bulletin_task(date(2026, 11, day)) is daily_bulletin.WEEKEND_BULLETIN_TASK
+        assert daily_bulletin.bulletin_task(date(2026, 11, day)).endswith(daily_bulletin.WEEKEND_BULLETIN_TASK)
+
+
+def test_task_states_todays_date_and_warns_about_fridays_close_on_mondays():
+    monday = daily_bulletin.bulletin_task(date(2026, 11, 30))
+    friday = daily_bulletin.bulletin_task(date(2026, 11, 27))
+
+    assert monday.startswith("Today is lunes 30/11/2026")
+    assert "from last Friday" in monday
+    assert friday.startswith("Today is viernes 27/11/2026")
+    assert "from last Friday" not in friday
+
+
+def test_price_block_replaces_the_placeholder():
+    message = "☀️ Sol\n\n🎯 Clave\n\n[[CARTERA]]\n\n📰 Noticias"
+
+    assert daily_bulletin.insert_portfolio_block(message, "📊 PRICES") == "☀️ Sol\n\n🎯 Clave\n\n📊 PRICES\n\n📰 Noticias"
+
+
+def test_price_block_goes_after_the_first_paragraph_without_placeholder():
+    message = "☀️ Sol\n\n🎯 Clave"
+
+    assert daily_bulletin.insert_portfolio_block(message, "📊 PRICES") == "☀️ Sol\n\n📊 PRICES\n\n🎯 Clave"
+
+
+def test_tasks_ask_for_the_placeholder_and_the_calendar():
+    for task in (daily_bulletin.WEEKDAY_BULLETIN_TASK, daily_bulletin.WEEKEND_BULLETIN_TASK):
+        assert daily_bulletin.PORTFOLIO_PLACEHOLDER in task
+        assert "get_upcoming_events" in task
+    for ticker in ("IWDA.AS", "EMIM.AS", "BTC-EUR"):
+        assert f'assess_market_trend("{ticker}")' in daily_bulletin.WEEKDAY_BULLETIN_TASK
 
 
 def test_bulletin_tasks_keep_spanish_sections():
@@ -65,7 +96,6 @@ def test_bulletin_tasks_keep_spanish_sections():
     for section in (
         "El tiempo en Málaga",
         "La clave del día",
-        "Cartera Cava",
         "Resumen de las últimas 24h",
         "Las Maldades",
         "Tendencia y qué vigilar",
@@ -74,7 +104,6 @@ def test_bulletin_tasks_keep_spanish_sections():
     for section in (
         "El tiempo en Málaga",
         "Lo que puede mover la bolsa el lunes",
-        "Balance de la semana",
         "Las Maldades",
     ):
         assert section in daily_bulletin.WEEKEND_BULLETIN_TASK
