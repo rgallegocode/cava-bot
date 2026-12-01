@@ -65,3 +65,24 @@ def test_weather_unknown_city(monkeypatch):
     monkeypatch.setattr(weather.requests, "get", lambda *a, **k: FakeResponse({}))
 
     assert "not found" in weather.get_weather(city="Atlantis")
+
+
+def test_weather_retries_a_timeout(monkeypatch):
+    calls = []
+
+    def flaky_get(url, params, timeout):
+        calls.append(url)
+        if "forecast" in url and calls.count(url) == 1:
+            raise weather.requests.exceptions.ReadTimeout("read timed out")
+        if "geocoding" in url:
+            return FakeResponse({"results": [{"name": "Málaga", "country": "Spain", "latitude": 36.7, "longitude": -4.4}]})
+        return FakeResponse(
+            {
+                "current": {"temperature_2m": 18.0, "weather_code": 1, "wind_speed_10m": 5.0},
+                "daily": {"temperature_2m_min": [12.0], "temperature_2m_max": [20.0]},
+            }
+        )
+
+    monkeypatch.setattr(weather.requests, "get", flaky_get)
+
+    assert weather.get_weather(city="Málaga").startswith("Málaga (Spain): 18.0°C")

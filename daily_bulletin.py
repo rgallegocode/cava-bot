@@ -31,7 +31,8 @@ RULES:
 - The price block is inserted automatically: write the line [[CARTERA]] exactly where it goes and NEVER write the
   prices yourself, and do not repeat the price changes of the three assets in the text: the block already shows them
   (say "suben", "caen" or "Bitcoin lidera" instead).
-- English "billion" is "mil millones" in Spanish: $5.78 billion = 5.780 M$, never 5,78 M$.
+- English "billion" is "mil millones" in Spanish: write "$5.78 billion" as "5,78 mil millones de dólares", keeping
+  the same digits (never "5,78 M$" or "5.78000 M$").
 - Every number must come from the tool results. If a quote failed, omit it; never estimate it.
 - Every line must be useful to an investor in MSCI World, emerging markets and Bitcoin. Only report news that appears
   in the tool results. The news section gives the reader the big picture, so it can include macro, central bank,

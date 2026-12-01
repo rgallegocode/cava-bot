@@ -13,6 +13,16 @@ WEATHER_CODES = {
 }
 
 
+def _get_with_retry(url: str, params: dict, attempts: int = 3) -> dict:
+    """Open-Meteo occasionally times out from CI runners: a second try usually answers at once."""
+    for attempt in range(attempts):
+        try:
+            return requests.get(url, params=params, timeout=15).json()
+        except requests.exceptions.RequestException:
+            if attempt == attempts - 1:
+                raise
+
+
 @tool
 def get_weather(city: str = "Málaga") -> str:
     """Gets the current real weather (temperature, sky, wind) and today's min/max for a city using the Open-Meteo API.
@@ -29,7 +39,7 @@ def get_weather(city: str = "Málaga") -> str:
             return f"City '{city}' not found."
         place = geo["results"][0]
 
-        forecast = requests.get(
+        forecast = _get_with_retry(
             "https://api.open-meteo.com/v1/forecast",
             params={
                 "latitude": place["latitude"],
@@ -39,8 +49,7 @@ def get_weather(city: str = "Málaga") -> str:
                 "timezone": "auto",
                 "forecast_days": 1,
             },
-            timeout=15,
-        ).json()
+        )
         current = forecast["current"]
         daily = forecast["daily"]
         sky = WEATHER_CODES.get(current["weather_code"], "variable conditions")
