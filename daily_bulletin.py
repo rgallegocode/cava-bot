@@ -23,8 +23,9 @@ _COMMON_RULES = """
 Do NOT use web_search or visit_webpage unless get_financial_news returns an error: they waste steps on paywalled pages.
 
 STEP 2 - Write the message and return it with final_answer. Do not gather more data, even if the news is weak:
-work with what you have. Keep your Thought to one short line: your whole output (Thought + code + message) is hard-capped
-at 1,000 tokens, and a message cut off by that cap breaks the run, so stay well under the length limit below.
+work with what you have. Keep your Thought to one short line and the code to a single final_answer("...") call (no
+variables, no print): your whole output (Thought + code + message) is hard-capped at 1,000 tokens, and a message cut
+off by that cap breaks the run, so stay within the length limit below.
 
 RULES:
 - The price block is inserted automatically: write the line [[CARTERA]] exactly where it goes and NEVER write the
@@ -33,8 +34,9 @@ RULES:
 - English "billion" is "mil millones" in Spanish: $5.78 billion = 5.780 M$, never 5,78 M$.
 - Every number must come from the tool results. If a quote failed, omit it; never estimate it.
 - Every line must be useful to an investor in MSCI World, emerging markets and Bitcoin. Only report news that appears
-  in the tool results and can move those assets; skip anything else. If no headline explains a big move, say so in one
-  line instead of guessing the cause. Better a shorter message than filler.
+  in the tool results. The news section gives the reader the big picture, so it can include macro, central bank,
+  trade and geopolitical news that shapes the markets; skip lifestyle, celebrity and local politics. If no headline
+  explains a big move, say so in one line instead of guessing the cause.
 - NEVER invent cause and effect. Only add "→ asset" to a news item when the article itself mentions that market or
   asset; otherwise give the fact alone. Never claim a sector or theme (tech, AI, oil...) drove a move unless a
   headline says so.
@@ -45,8 +47,14 @@ RULES:
   its date against today's.
 - No generic filler ("los mercados estarán atentos", "volatilidad", "habrá que ver"), no investment disclaimer.
 - Do not add any asset, index, currency or commodity other than the three in the snapshot.
-- Telegram simple Markdown: *bold* only, no tables, no headings with #. Keep the whole message under 1,200 characters.
+- Telegram simple Markdown: *bold* only, no tables, no headings with #. Keep the whole message under 1,700 characters
+  (the price block is added afterwards and does not count). Most of them belong to the news: keep the other sections short.
 """
+
+# The news is where the reader gets the big picture: a headline alone is not enough to understand it
+_NEWS_ITEM_FORMAT = """4-5 news items, most important first. Each item: an emoji, a *bold* headline
+   of a few words, then 1-2 sentences with the context taken from the article description: what happened, the key figure
+   and why it matters for the markets. Add "→ asset" only if the article mentions it."""
 
 # Monday to Friday: the markets are open, so the report covers what moved and why
 WEEKDAY_BULLETIN_TASK = """
@@ -65,14 +73,14 @@ MANDATORY MESSAGE STRUCTURE:
 
 ☀️ El tiempo en Málaga: one short line with the real temperature and sky.
 
-🎯 *La clave del día*: 1-2 sentences with THE main driver of the markets in the last 24h, ONLY if a headline
+🎯 *La clave del día*: 1 sentence with THE main driver of the markets in the last 24h, ONLY if a headline
    explains it; otherwise state the move plainly (e.g. "Día plano: nada relevante movió tu cartera").
 
 [[CARTERA]]
 
-📰 *Resumen de las últimas 24h*: up to 3 news items that can move these assets, one short line each.
+📰 *Resumen de las últimas 24h*: """ + _NEWS_ITEM_FORMAT + """
 
-😈 *Las Maldades del Mercado*: 1-2 sentences on the worst of the day using your signature term ("maldades").
+😈 *Las Maldades del Mercado*: 1 sentence on the worst of the day using your signature term ("maldades").
    If the day was good for the three assets, say clearly "hoy nos hemos librado de sus maldades".
 
 🔮 *Tendencia y qué vigilar*:
@@ -107,8 +115,8 @@ MANDATORY MESSAGE STRUCTURE:
 
 ☀️ El tiempo en Málaga: one short line with the real temperature and sky.
 
-🗓️ *Lo que puede mover la bolsa el lunes*: up to 3 news items from the weekend that can move Monday's open, one short
-   line each. If nothing relevant happened, say so in one line: a calm weekend is useful information too.
+🗓️ *Lo que puede mover la bolsa el lunes*: """ + _NEWS_ITEM_FORMAT + """
+   If nothing relevant happened, say so in one line: a calm weekend is useful information too.
 
 [[CARTERA]]
 

@@ -6,7 +6,7 @@ from smolagents import tool
 
 # Compact results: the agent resends its whole history on every step and free tiers cap tokens per request
 MAX_ARTICLES = 6
-MAX_DESCRIPTION = 110
+MAX_DESCRIPTION = 200  # enough context for a 1-2 sentence summary of each item
 
 # Financial press only: a plain keyword search returns lifestyle and politics pieces that merely mention "bolsa"
 TRUSTED_DOMAINS = {
