@@ -28,7 +28,9 @@ at 1,000 tokens, and a message cut off by that cap breaks the run, so stay well 
 
 RULES:
 - The price block is inserted automatically: write the line [[CARTERA]] exactly where it goes and NEVER write the
-  prices yourself. You may mention a change in the text, but only with the exact figure from the tool results.
+  prices yourself, and do not repeat the price changes of the three assets in the text: the block already shows them
+  (say "suben", "caen" or "Bitcoin lidera" instead).
+- English "billion" is "mil millones" in Spanish: $5.78 billion = 5.780 M$, never 5,78 M$.
 - Every number must come from the tool results. If a quote failed, omit it; never estimate it.
 - Every line must be useful to an investor in MSCI World, emerging markets and Bitcoin. Only report news that appears
   in the tool results and can move those assets; skip anything else. If no headline explains a big move, say so in one
