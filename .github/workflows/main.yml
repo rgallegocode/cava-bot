@@ -2,8 +2,11 @@ name: Daily bulletin
 
 on:
   schedule:
-    # 01:00 UTC (03:00/04:00 in Spain depending on daylight saving time)
-    - cron: '00 01 * * *'
+    # GitHub cron only speaks UTC, so schedule both candidates for 08:00 in Spain
+    # and let the "check" job keep only the one that matches the current offset:
+    #   06:00 UTC = 08:00 CEST (summer), 07:00 UTC = 08:00 CET (winter)
+    - cron: '0 6 * * *'
+    - cron: '0 7 * * *'
   workflow_dispatch: # manual run button
     inputs:
       dry_run:
@@ -12,7 +15,29 @@ on:
         default: true
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.dst.outputs.run }}
+    steps:
+      - id: dst
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          # Manual runs always go ahead
+          if [ -z "$SCHEDULE" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          offset=$(TZ=Europe/Madrid date +%z)
+          if { [ "$offset" = "+0200" ] && [ "$SCHEDULE" = "0 6 * * *" ]; } || \
+             { [ "$offset" = "+0100" ] && [ "$SCHEDULE" = "0 7 * * *" ]; }; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping: cron '$SCHEDULE' is not 08:00 in Spain today (offset $offset)"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   bulletin:
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20 # if the LLM stops responding, fail fast instead of hanging for hours
     steps:
